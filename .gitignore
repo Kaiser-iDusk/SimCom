@@ -1,0 +1,24 @@
+# Executables
+*.exe
+lexerv1
+lexerv2
+parserv2
+parserv3
+parse_tester
+
+# Object files
+*.o
+*.obj
+
+# Libraries
+*.a
+*.lib
+*.so
+*.dll
+*.dylib
+
+# Default binary outputs
+*.out
+
+# Debug symbols
+*.dSYM/
