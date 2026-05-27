@@ -2,9 +2,24 @@
 *.exe
 lexerv1
 lexerv2
+lexerv3
+lexerv4
+lexerv5
+lexerv6
+
+parserv1
 parserv2
 parserv3
-parse_tester
+parserv4
+parserv5
+parserv6
+
+interpreterv1
+interpreterv2
+interpreterv3
+interpreterv4
+interpreterv5
+interpreterv6
 
 # Object files
 *.o

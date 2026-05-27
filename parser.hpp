@@ -16,14 +16,17 @@ class Parser {
     bool match(TokenType type);
 
     ExpressionNode* parseExpr();
+    ExpressionNode* parseEquality();
+    ExpressionNode* parseRelational();
     ExpressionNode* parseTerm();
     ExpressionNode* parseFactor();
-    
+
     StatementNode* parseStmt();
     StatementNode* parseVarDecl();
     StatementNode* parseRetStmt();
     StatementNode* parseForLoop();
     StatementNode* parseAssignStmt();
+    StatementNode* parseCondStmt(bool isElif);
     StatementNode* parsePrintStmt();
 
     public:

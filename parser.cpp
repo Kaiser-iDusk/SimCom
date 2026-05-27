@@ -172,6 +172,9 @@ StatementNode* Parser::parseStmt() {
     if(peek().getType() == TokenType::IDENTIFIER){
         return parseAssignStmt();
     }
+    if(peek().getType() == TokenType::KWIF){
+        return parseCondStmt(false);
+    }
 
     std::cerr << "Syntax Error: Unrecognized statement structure beginning on line " << P_LINE;
     advance();
@@ -346,14 +349,132 @@ StatementNode* Parser::parseForLoop() {
     return new ForLoopNode(iterator, start, step, end, final_body, loop_body.getSize());
 }
 
+StatementNode* Parser::parseCondStmt(bool isElif) {
+    advance(); // consume if/elif
+
+    ExpressionNode* condition = parseExpr();
+
+    if(!condition){
+        std::cerr << "Syntax Error: Expected conditional expression after conditional keyword on line " << P_LINE;
+        return nullptr;
+    }
+
+    if(!match(TokenType::ARROW)){
+        std::cerr << "Syntax Error: Expected `->` after conditional declaration on line " << P_LINE;
+        delete condition;
+        return nullptr;
+    }
+
+    if(!match(TokenType::NEWLINE)){
+        std::cerr << "Syntax Error: Expected new line after conditional declaration on line " << P_LINE;
+        delete condition;
+        return nullptr;
+    }
+
+    StatementList cond_body;
+    while(!isEnd() && peek().getType() != TokenType::KWELIF && 
+        peek().getType() != TokenType::KWELSE && peek().getType() != TokenType::KWEND){
+        if(peek().getType() == TokenType::NEWLINE){
+            advance();
+            continue;
+        }
+        StatementNode* stmt = parseStmt();
+        if(stmt) cond_body.push(stmt);
+    }
+
+    StatementList next_cond_body;
+    if(peek().getType() == TokenType::KWELIF){
+        next_cond_body.push(parseCondStmt(true));
+    }
+
+    else if(match(TokenType::KWELSE)){
+        if(!match(TokenType::ARROW)){
+            std::cerr << "Syntax Error: Expected `->` after conditional declaration on line " << P_LINE;
+            delete condition;
+            return nullptr;
+        }
+
+        if(!match(TokenType::NEWLINE)){
+            std::cerr << "Syntax Error: Expected new line after conditional declaration on line " << P_LINE;
+            delete condition;
+            return nullptr;
+        }
+
+        while(!isEnd() && peek().getType() != TokenType::KWEND){
+            if(peek().getType() == TokenType::NEWLINE){
+                advance();
+                continue;
+            }
+            StatementNode* stmt = parseStmt();
+            if(stmt) next_cond_body.push(stmt);
+        }
+
+        if(!match(TokenType::KWEND)){
+            std::cerr << "Syntax Error: Expected `end` after conditional body on line " << P_LINE;
+            std::cerr << "Note: Usage if <condition expr> ->\n ...\n elif <condition> ->\n ...\n else -> ...\n end\n";
+            delete condition;
+            return nullptr;
+        }
+    }
+
+    else{ // no elif or else found
+        if(!match(TokenType::KWEND)){
+            std::cerr << "Syntax Error: Expected `end` after conditional body on line " << P_LINE;
+            std::cerr << "Note: Usage if <condition expr> ->\n ...\n elif <condition> ->\n ...\n else -> ...\n end\n";
+            delete condition;
+            return nullptr;
+        }
+    }    
+
+    StatementNode** final_cond_body = new StatementNode*[cond_body.getSize()];
+    StatementNode** final_next_cond_body = new StatementNode*[next_cond_body.getSize()];
+    for(size_t i = 0; i< cond_body.getSize(); i++){
+        final_cond_body[i] = cond_body.dataAt(i);
+    }
+
+    for(size_t i = 0; i< next_cond_body.getSize(); i++){
+        final_next_cond_body[i] = next_cond_body.dataAt(i);
+    }
+
+    return new ConditionalNode(condition, final_cond_body, cond_body.getSize(), final_next_cond_body, next_cond_body.getSize());
+}
+
 ExpressionNode* Parser::parseExpr() {
+    return parseEquality();
+}
+
+ExpressionNode* Parser::parseEquality() {
+    ExpressionNode* left = parseRelational();
+    if(!left) {
+        std::cerr << "Syntax Error: Expected valid expression on line " << P_LINE;
+        return nullptr;
+    }
+
+    while(!isEnd() && (peek().getType() == TokenType::KWEQUAL || peek().getType() == TokenType::KWNEQUAL)) {
+        std::string op = advance().getValue();
+
+        ExpressionNode* right = parseRelational();
+        if(!right){
+            std::cerr << "Syntax Error: Expected valid expression trailing binary operator " << op << " on line " << P_LINE;
+            delete left;
+            return nullptr;
+        }
+
+        left = new BinaryOpNode(left, op, right);
+    }
+
+    return left;
+}
+
+ExpressionNode* Parser::parseRelational() {
     ExpressionNode* left = parseTerm();
     if(!left) {
         std::cerr << "Syntax Error: Expected valid expression on line " << P_LINE;
         return nullptr;
     }
 
-    while(!isEnd() && (peek().getType() == TokenType::PLUS || peek().getType() == TokenType::MINUS)) {
+    while(!isEnd() && (peek().getType() == TokenType::KWLT || peek().getType() == TokenType::KWGT ||
+        peek().getType() == TokenType::KWGET || peek().getType() == TokenType::KWLET)) {
         std::string op = advance().getValue();
 
         ExpressionNode* right = parseTerm();

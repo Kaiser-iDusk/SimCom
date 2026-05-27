@@ -85,6 +85,28 @@ void SemanticAnalyzer::analyze_stmt(StatementNode* stmt) {
             break;
         }
 
+        case ASTNodeType::COND_STMT : {
+            auto* cond = static_cast<const ConditionalNode*> (stmt);
+
+            analyze_expr(cond->condition);
+
+            pushScope();
+            for(size_t i = 0; i< cond->body_size; i++) {
+                analyze_stmt(cond->cond_body[i]);
+            }
+
+            popScope();
+
+            if(cond->next_cond_body != nullptr){
+                pushScope();
+                for(size_t i = 0; i< cond->next_body_size; i++) {
+                    analyze_stmt(cond->next_cond_body[i]);
+                }
+                popScope();
+            }
+            break;
+        }
+
         case ASTNodeType::PRINT_STMT : {
             auto* print = static_cast<const PrintNode*> (stmt);
 

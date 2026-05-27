@@ -7,7 +7,7 @@ enum class ASTNodeType{
     VAR_DECL, FOR_LOOP, RTN_STMNT,
     IDF_EXPR, NUM_EXPR, 
     ASSIGN_STMT, PRINT_STMT,
-    BIN_OP_EXPR
+    BIN_OP_EXPR, COND_STMT
 };
 
 struct ASTNode {
@@ -114,6 +114,33 @@ struct ForLoopNode : public StatementNode {
             delete body[i];
         }
         delete[] body;
+    }
+};
+
+struct ConditionalNode : public StatementNode {
+    ExpressionNode* condition;
+
+    StatementNode** cond_body;
+    size_t body_size;
+
+    StatementNode** next_cond_body;
+    size_t next_body_size;
+
+    ConditionalNode(ExpressionNode* cond, StatementNode** ifstmt, size_t ifsz,
+        StatementNode** elsestmt, size_t elsesz) : StatementNode(ASTNodeType::COND_STMT), condition(cond),
+            cond_body(ifstmt), body_size(ifsz), 
+            next_cond_body(elsestmt), next_body_size(elsesz) {}
+
+    ~ConditionalNode() override {
+        delete condition;
+        if(cond_body){
+            for(size_t i = 0; i< body_size; i++) delete cond_body[i];
+            delete[] cond_body;
+        }
+        if(next_cond_body){
+            for(size_t i = 0; i< next_body_size; i++) delete next_cond_body[i];
+            delete[] next_cond_body;
+        }
     }
 };
 

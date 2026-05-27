@@ -93,6 +93,29 @@ static void printStmt(const StatementNode* stmt, int indent) {
         printExpr(print->value, indent+2);
     }
 
+    else if(stmt->type == ASTNodeType::COND_STMT){
+        auto* cond = static_cast<const ConditionalNode*> (stmt);
+        printIndent(indent);
+
+        std::cout << "[[ Conditional ]]: (Condition: ";
+        printExpr(cond->condition, 0);
+        std::cout << ")\n";
+
+        printIndent(indent+1);
+        std::cout << "Statements: \n";
+        for(size_t i = 0; i< cond->body_size; i++){
+            printStmt(cond->cond_body[i], indent+2);
+        }
+
+        if(cond->next_cond_body != nullptr){
+            printIndent(indent+1);
+            std::cout << "Else Statements: \n";
+            for(size_t i = 0; i< cond->next_body_size; i++){
+                printStmt(cond->next_cond_body[i], indent+2);
+            }
+        }
+    }
+
     else{
         std::cerr << "Error: Un-identified statement.\n";
     }

@@ -6,6 +6,9 @@ Lexer::Lexer(std::string source) : src(std::move(source)), pos(0), line(1) {
         {"void", TokenType::KWVOID},
         {"print", TokenType::KWPRINT},
         {"return", TokenType::KWRETURN},
+        {"if", TokenType::KWIF},
+        {"elif", TokenType::KWELIF},
+        {"else", TokenType::KWELSE},
         {"end", TokenType::KWEND},
         {"for", TokenType::KWFOR}
     };
@@ -46,6 +49,42 @@ void Lexer::tokenize(TokenArray& tokens) {
             advance();
             advance();
             tokens.push(Token(TokenType::ARROW, "->", line));
+        }
+
+        else if(current == '=' && peekNext() == '='){
+            advance();
+            advance();
+            tokens.push(Token(TokenType::KWEQUAL, "==", line));
+        }
+
+        else if(current == '<' && peekNext() == '='){
+            advance();
+            advance();
+            tokens.push(Token(TokenType::KWLET, "<=", line));
+        }
+
+        else if(current == '>' && peekNext() == '='){
+            advance();
+            advance();
+            tokens.push(Token(TokenType::KWGET, ">=", line));
+        }
+
+        else if(current == '!' && peekNext() == '='){
+            advance();
+            advance();
+            tokens.push(Token(TokenType::KWNEQUAL, "!=", line));
+        }
+
+        else if(current == '>'){
+            tokens.push(Token(TokenType::KWGT, ">", line));
+            advance();
+            continue;
+        }
+
+        else if(current == '<'){
+            tokens.push(Token(TokenType::KWLT, "<", line));
+            advance();
+            continue;
         }
 
         else if(current == ':'){

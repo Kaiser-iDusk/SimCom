@@ -12,6 +12,12 @@ enum class TokenType {
     ARROW, COMMA, COLON, ASSIGN, LPAREN, RPAREN,
     PLUS, MINUS, STAR, FWDSLASH,
 
+    //Control flow
+    KWIF, KWELIF, KWELSE,
+
+    //Comparators
+    KWEQUAL, KWNEQUAL, KWGT, KWLT, KWGET, KWLET,
+
     //System
     NEWLINE, EOF_TOKEN, UNKNOWN
 };
