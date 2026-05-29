@@ -1,10 +1,8 @@
 #include <iostream>
 
 #include "parser.hpp"
-#include "stmt_list.hpp"
 #include "param_list.hpp"
-#include "func_list.hpp"
-#include "expr_list.hpp"
+#include "dynamic_list.hpp"
 
 #define P_LINE peek().getLine() << ".\n" 
 
@@ -38,7 +36,7 @@ bool Parser::match(TokenType type){
 }
 
 ProgramNode* Parser::parseProgram() {
-    FuncList global_funcs;
+    DynamicList<FunctionAST*> global_funcs;
     while(peek().getType() == TokenType::NEWLINE) advance();
 
     while(peek().getType() != TokenType::EOF_TOKEN){
@@ -57,7 +55,7 @@ ProgramNode* Parser::parseProgram() {
     FunctionAST** final_funcs = new FunctionAST*[global_funcs.getSize()];
 
     for(size_t i = 0; i< global_funcs.getSize(); i++){
-        final_funcs[i] = global_funcs.funcAt(i);
+        final_funcs[i] = global_funcs.dataAt(i);
     }
 
     return new ProgramNode(final_funcs, global_funcs.getSize());
@@ -147,7 +145,7 @@ FunctionAST* Parser::parseFunc() {
         return nullptr;
     }
 
-    StatementList func_body;
+    DynamicList<StatementNode*> func_body;
     while(!isEnd() && peek().getType() != TokenType::KWEND) {
         if(peek().getType() == TokenType::NEWLINE){
             advance();
@@ -354,7 +352,7 @@ StatementNode* Parser::parseForLoop() {
         return nullptr;
     }
 
-    StatementList loop_body;
+    DynamicList<StatementNode*> loop_body;
     while(!isEnd() && peek().getType() != TokenType::KWEND){
         if(peek().getType() == TokenType::NEWLINE){
             advance();
@@ -403,7 +401,7 @@ StatementNode* Parser::parseCondStmt(bool isElif) {
         return nullptr;
     }
 
-    StatementList cond_body;
+    DynamicList<StatementNode*> cond_body;
     while(!isEnd() && peek().getType() != TokenType::KWELIF && 
         peek().getType() != TokenType::KWELSE && peek().getType() != TokenType::KWEND){
         if(peek().getType() == TokenType::NEWLINE){
@@ -414,7 +412,7 @@ StatementNode* Parser::parseCondStmt(bool isElif) {
         if(stmt) cond_body.push(stmt);
     }
 
-    StatementList next_cond_body;
+    DynamicList<StatementNode*> next_cond_body;
     if(peek().getType() == TokenType::KWELIF){
         next_cond_body.push(parseCondStmt(true));
     }
@@ -602,7 +600,7 @@ ExpressionNode* Parser::parseFuncCallExpr() {
 
     advance(); // consume '('
 
-    ExpressionList args;
+    DynamicList<ExpressionNode*> args;
     while(!isEnd() && peek().getType() != TokenType::RPAREN) {
         args.push(parseExpr());
 

@@ -1,5 +1,5 @@
 CXX = g++
-CXXFLAGS = -g -std=c++17
+CXXFLAGS = -g -std=c++17 -Iinclude
 
 # Find all core cpp files by excluding the testers
 SRCS = $(filter-out %_tester.cpp, $(wildcard *.cpp))
