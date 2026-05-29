@@ -14,7 +14,7 @@
 int main(int argc, char** argv) {
     std::cout << "===== INTERPRETER TESTER =====\n";
 
-    if(argc != 2){
+    if(argc < 2){
         std::cerr << "Error: No file name arg provided.\n";
         std::cerr << "Note: Usage ./<program> <file name>\n";
         return EXIT_FAILURE;
@@ -48,9 +48,9 @@ int main(int argc, char** argv) {
     std::cout << "Note: Tokenization complete.\n\n";
 
     Parser parser(tokens);
-    FunctionAST* astRoot = parser.parseFunc();
+    ProgramNode* program = parser.parseProgram();
 
-    if(!astRoot){
+    if(!program){
         std::cerr << "Error: Compilation halted due to parsing errors.\n";
         return EXIT_FAILURE;
     }
@@ -58,12 +58,26 @@ int main(int argc, char** argv) {
     std::cout << "Note: Parsing complete.\n\n";
     
 
-    SemanticAnalyzer analyzer;
-    if(analyzer.validate(astRoot)){
-        Interpreter interpreter;
+    SemanticAnalyzer analyzer(program);
+    if(analyzer.validate()){
+        FunctionRegistry funcReg = analyzer.getFuncReg();
+        Interpreter interpreter(funcReg);
 
-        int result = interpreter.interpret(astRoot);
-        std::cout << "Function returned: " << result << "\n";
+        size_t arg_cnt = argc - 2;
+        int* args = nullptr;
+
+        if(arg_cnt > 0){
+            args = new int[arg_cnt];
+
+            for(size_t i = 0; i< arg_cnt; i++){
+                args[i] = std::stoi(argv[i+2]);
+            }
+        }
+
+        interpreter.interpret(program, args, arg_cnt);
+        std::cout << "Function `main` exited with code 0.\n";
+
+        if(args != nullptr) delete[] args;
     }
     else{
         std::cerr << "Error: Errors found while compiling!\n";

@@ -1,6 +1,6 @@
 #include "sem_analyzer.hpp"
 
-SemanticAnalyzer::SemanticAnalyzer() : errors(false) {
+SemanticAnalyzer::SemanticAnalyzer(ProgramNode* prog) : program(prog), errors(false) {
     curr_env = new Environment(nullptr); // global scope
 }
 
@@ -22,7 +22,35 @@ void SemanticAnalyzer::popScope() {
     }
 }
 
-bool SemanticAnalyzer::validate(FunctionAST* func_ast) {
+bool SemanticAnalyzer::validate() {
+    for(size_t i = 0; i< program->func_count; i++){
+        size_t param_count = program->functions[i]->param_count;
+        DataType* param_types = new DataType[param_count];
+
+        for(size_t j = 0; j< param_count; j++) param_types[j] = (program->functions[i]->param_types[j] == "int") ? DataType::INT : DataType::VOID;
+
+        FunctionSign sign(program->functions[i], program->functions[i]->ret_type, param_types, param_count);
+
+        bool register_func = func_reg.registerFunction(program->functions[i]->name, sign);
+        if(!register_func){
+            std::cerr << "Semantic Error: Re-declaration of function `" << program->functions[i]->name << "`.\n";
+            errors = true;
+        }
+
+        bool ok = validateFunction(program->functions[i]);
+        if(!ok) {
+            return false;
+        }
+    }
+
+    if(errors) {
+        std::cerr << "Semantic Error: Errors detected in the program.\n";
+        return false;
+    }
+    return true;
+}
+
+bool SemanticAnalyzer::validateFunction(FunctionAST* func_ast) {
     if(!func_ast) return false;
     pushScope();
 
@@ -140,4 +168,29 @@ void SemanticAnalyzer::analyze_expr(ExpressionNode* expr) {
         analyze_expr(bin->left);
         analyze_expr(bin->right);
     }
+    else if(expr->type == ASTNodeType::FUNC_CALL){
+        auto* call = static_cast<const FuncCallNode*> (expr);
+        FunctionSign call_sign;
+
+        if(!func_reg.lookupFunction(call->func_name, call_sign)){
+            std::cerr << "Semantic Error: Call to undefined function " << call->func_name << ".\n";
+            errors = true;
+            return;
+        }
+
+        if(call->arg_cnt != call_sign.param_cnt){
+            std::cerr << "Semantic Error: Argument count mismatch for function `" << call->func_name << "`.\n";
+            std::cerr << "Expected " << call_sign.param_cnt << ", got " << call->arg_cnt << ".\n";
+            errors = true;
+            return;
+        }
+
+        for(size_t i = 0; i< call->arg_cnt; i++){
+            analyze_expr(call->args[i]);
+        }
+    }
+}
+
+const FunctionRegistry& SemanticAnalyzer::getFuncReg() const {
+    return func_reg;
 }

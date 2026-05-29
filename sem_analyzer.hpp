@@ -3,10 +3,14 @@
 
 #include "ast.hpp"
 #include "sym_table.hpp"
+#include "func_registry.hpp"
 
 class SemanticAnalyzer{
     private:
+    ProgramNode* program;
     Environment* curr_env;
+
+    FunctionRegistry func_reg;
     bool errors;
 
     void pushScope();
@@ -15,11 +19,14 @@ class SemanticAnalyzer{
     void analyze_stmt(StatementNode* stmt);
     void analyze_expr(ExpressionNode* expr);
 
+    bool validateFunction(FunctionAST* func_root);
+
     public:
-    SemanticAnalyzer();
+    explicit SemanticAnalyzer(ProgramNode* prog);
     ~SemanticAnalyzer();
 
-    bool validate(FunctionAST* func_ast);
+    bool validate();
+    const FunctionRegistry& getFuncReg() const;
 };
 
 #endif

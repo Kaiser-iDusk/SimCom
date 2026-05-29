@@ -46,16 +46,16 @@
 //     std::cout << "Note: Tokenization complete.\n\n";
 
 //     Parser parser(tokens);
-//     FunctionAST* astRoot = parser.parseFunc();
+//     ProgramNode* program = parser.parseProgram();
 
-//     if(!astRoot){
+//     if(!program){
 //         std::cerr << "Error: Compilation halted due to parsing errors.\n";
 //         return EXIT_FAILURE;
 //     }
 
 //     std::cout << "Note: Parsing complete.\n\n";
-//     astRoot->print();
-//     delete astRoot;
+//     program->print();
+//     delete program;
  
 //     return EXIT_SUCCESS;
 // }

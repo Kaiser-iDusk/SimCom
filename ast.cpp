@@ -17,6 +17,19 @@ static void printExpr(const ExpressionNode* expr, int indent) {
         printExpr(bin_op->left, indent+1);
         printExpr(bin_op->right, indent+1);
     }
+    else if(expr->type == ASTNodeType::FUNC_CALL) {
+        auto* fcall = static_cast<const FuncCallNode*> (expr);
+        
+        printIndent(indent);
+        std::cout << "[[ FunctionCall ]]: " << fcall->func_name << "\n";
+
+        printIndent(indent+1);
+        std::cout << "Arguments: \n";
+
+        for(size_t i = 0; i< fcall->arg_cnt; i++){
+            printExpr(fcall->args[i], indent+2);
+        }
+    }
     else if(expr->type == ASTNodeType::NUM_EXPR) {
         auto* num = static_cast<const NumberNode*> (expr);
         std::cout << "[[ NumberLiteral ]]: " << num->value << "\n";
@@ -123,6 +136,7 @@ static void printStmt(const StatementNode* stmt, int indent) {
 
 void FunctionAST::print(int indent) const {
     printIndent(indent);
+    std::string return_type = (ret_type == DataType::INT) ? "int" : "void";
     std::cout << "[[ FunctionRoot ]]:" << name << " (ReturnType: " << return_type << ")\n";
 
     printIndent(indent+1);
@@ -142,5 +156,14 @@ void FunctionAST::print(int indent) const {
 
     for(size_t i = 0; i< stmnt_count; i++){
         printStmt(statements[i], indent+2);
+    }
+}
+
+void ProgramNode::print(int indent) const {
+    printIndent(indent);
+    std::cout << "[[ ProgramRoot ]]:\n";
+
+    for(size_t i = 0; i< func_count; i++){
+        functions[i]->print();
     }
 }

@@ -34,6 +34,8 @@ interpreterv6
 
 # Default binary outputs
 *.out
+*.log
+*.txt
 
 # Debug symbols
 *.dSYM/

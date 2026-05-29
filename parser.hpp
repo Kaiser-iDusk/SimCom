@@ -18,8 +18,10 @@ class Parser {
     ExpressionNode* parseExpr();
     ExpressionNode* parseEquality();
     ExpressionNode* parseRelational();
+    ExpressionNode* parseAdditive();
     ExpressionNode* parseTerm();
     ExpressionNode* parseFactor();
+    ExpressionNode* parseFuncCallExpr();
 
     StatementNode* parseStmt();
     StatementNode* parseVarDecl();
@@ -29,9 +31,11 @@ class Parser {
     StatementNode* parseCondStmt(bool isElif);
     StatementNode* parsePrintStmt();
 
+    FunctionAST* parseFunc();
+
     public:
     explicit Parser(const TokenArray& ts);
-    FunctionAST* parseFunc();
+    ProgramNode* parseProgram();
 };
 
 #endif

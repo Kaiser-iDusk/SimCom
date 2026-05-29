@@ -3,6 +3,8 @@
 #include "parser.hpp"
 #include "stmt_list.hpp"
 #include "param_list.hpp"
+#include "func_list.hpp"
+#include "expr_list.hpp"
 
 #define P_LINE peek().getLine() << ".\n" 
 
@@ -35,6 +37,32 @@ bool Parser::match(TokenType type){
     return false;
 }
 
+ProgramNode* Parser::parseProgram() {
+    FuncList global_funcs;
+    while(peek().getType() == TokenType::NEWLINE) advance();
+
+    while(peek().getType() != TokenType::EOF_TOKEN){
+        if(peek().getType() == TokenType::IDENTIFIER && peek().getValue() == "f"){
+            global_funcs.push(parseFunc());
+        }
+        else{
+            std::cerr << "Syntax Error: Expected function definition starting with `f` on line " << P_LINE;
+            std::cerr << "Got: `" << peek().getValue() << "` in global scope.\n";
+            return nullptr;
+        }
+
+        while(peek().getType() == TokenType::NEWLINE) advance();
+    }
+
+    FunctionAST** final_funcs = new FunctionAST*[global_funcs.getSize()];
+
+    for(size_t i = 0; i< global_funcs.getSize(); i++){
+        final_funcs[i] = global_funcs.funcAt(i);
+    }
+
+    return new ProgramNode(final_funcs, global_funcs.getSize());
+}
+
 FunctionAST* Parser::parseFunc() {
     if(peek().getType() != TokenType::IDENTIFIER || peek().getValue() != "f"){
         std::cerr << "Syntax Error: Expected `f` at start of function on line " << P_LINE;
@@ -54,7 +82,7 @@ FunctionAST* Parser::parseFunc() {
         return nullptr;
     }
 
-    std::string return_type = advance().getValue();
+    DataType ret_type = (advance().getType() == TokenType::KWINT) ? DataType::INT : DataType::VOID;
 
     if(!match(TokenType::RPAREN)) {
         std::cerr << "Syntax Error: Expected `)` to enclose function return type on line " << P_LINE;
@@ -97,7 +125,7 @@ FunctionAST* Parser::parseFunc() {
 
         if(peek().getType() == TokenType::COMMA){
             if(peekNext().getType() == TokenType::RPAREN){
-                std::cerr << "Syntax Error: Trailing commain parameters list on line " << P_LINE;
+                std::cerr << "Syntax Error: Trailing comma in parameters list on line " << P_LINE;
                 return nullptr;
             }
             advance();
@@ -153,7 +181,7 @@ FunctionAST* Parser::parseFunc() {
         finalStmts[i] = func_body.dataAt(i);
     }
 
-    return new FunctionAST(func_name, return_type, final_ptypes, final_pnames, params.getSize(), finalStmts, func_body.getSize());
+    return new FunctionAST(func_name, ret_type, final_ptypes, final_pnames, params.getSize(), finalStmts, func_body.getSize());
 }
 
 StatementNode* Parser::parseStmt() {
@@ -265,14 +293,18 @@ StatementNode* Parser::parsePrintStmt() {
 StatementNode* Parser::parseRetStmt(){
     advance();
 
+    if(match(TokenType::NEWLINE)){ // void return
+        return new ReturnNode(nullptr);
+    }
+
     ExpressionNode* expr = parseExpr();
     if(!expr) return nullptr;
 
-    if(!match(TokenType::NEWLINE) && !isEnd()) {
-        delete expr;
-        std::cerr << "Syntax Error: Expected new line after return statement on line " << P_LINE;
+    if(!match(TokenType::NEWLINE)){
+        std::cerr << "Expected new line after return statement on line " << P_LINE;
         return nullptr;
     }
+
     return new ReturnNode(expr);
 }
 
@@ -467,7 +499,7 @@ ExpressionNode* Parser::parseEquality() {
 }
 
 ExpressionNode* Parser::parseRelational() {
-    ExpressionNode* left = parseTerm();
+    ExpressionNode* left = parseAdditive();
     if(!left) {
         std::cerr << "Syntax Error: Expected valid expression on line " << P_LINE;
         return nullptr;
@@ -475,6 +507,29 @@ ExpressionNode* Parser::parseRelational() {
 
     while(!isEnd() && (peek().getType() == TokenType::KWLT || peek().getType() == TokenType::KWGT ||
         peek().getType() == TokenType::KWGET || peek().getType() == TokenType::KWLET)) {
+        std::string op = advance().getValue();
+
+        ExpressionNode* right = parseAdditive();
+        if(!right){
+            std::cerr << "Syntax Error: Expected valid expression trailing binary operator " << op << " on line " << P_LINE;
+            delete left;
+            return nullptr;
+        }
+
+        left = new BinaryOpNode(left, op, right);
+    }
+
+    return left;
+}
+
+ExpressionNode* Parser::parseAdditive() {
+    ExpressionNode* left = parseTerm();
+    if(!left) {
+        std::cerr << "Syntax Error: Expected valid expression on line " << P_LINE;
+        return nullptr;
+    }
+
+    while(!isEnd() && (peek().getType() == TokenType::PLUS || peek().getType() == TokenType::MINUS)) {
         std::string op = advance().getValue();
 
         ExpressionNode* right = parseTerm();
@@ -531,9 +586,45 @@ ExpressionNode* Parser::parseFactor() {
     }
 
     if(peek().getType() == TokenType::IDENTIFIER) {
+        if(peekNext().getType() == TokenType::LPAREN){
+            // func call
+            return parseFuncCallExpr();
+        }
         return new IdentifierNode(advance().getValue());
     }
 
     std::cerr << "Syntax Error: Expected number, identifier or `(` on line " << P_LINE;
     return nullptr;
+}
+
+ExpressionNode* Parser::parseFuncCallExpr() {
+    std::string func_name = advance().getValue(); // consume function name
+
+    advance(); // consume '('
+
+    ExpressionList args;
+    while(!isEnd() && peek().getType() != TokenType::RPAREN) {
+        args.push(parseExpr());
+
+        if(peek().getType() == TokenType::COMMA){
+            if(peekNext().getType() == TokenType::RPAREN){
+                std::cerr << "Syntax Error: Expected argument to function but got empty argument on line " << P_LINE;
+                return nullptr;
+            }
+            advance();
+            continue;
+        }
+    }
+
+    if(!match(TokenType::RPAREN)){
+        std::cerr << "Syntax Error: Expected `)` enclosing function on line " << P_LINE;
+        return nullptr;
+    }
+
+    ExpressionNode** final_args = new ExpressionNode*[args.getSize()];
+    for(size_t i = 0; i< args.getSize(); i++){
+        final_args[i] = args.dataAt(i);
+    }
+
+    return new FuncCallNode(func_name, final_args, args.getSize());
 }

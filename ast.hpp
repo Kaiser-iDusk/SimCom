@@ -2,12 +2,14 @@
 #define _AST_HPP
 
 #include <string>
+#include "data_type.hpp"
 
 enum class ASTNodeType{
     VAR_DECL, FOR_LOOP, RTN_STMNT,
     IDF_EXPR, NUM_EXPR, 
     ASSIGN_STMT, PRINT_STMT,
-    BIN_OP_EXPR, COND_STMT
+    BIN_OP_EXPR, COND_STMT,
+    FUNC_CALL
 };
 
 struct ASTNode {
@@ -41,6 +43,22 @@ struct BinaryOpNode : public ExpressionNode {
     ~BinaryOpNode() {
         delete left;
         delete right;
+    }
+};
+
+struct FuncCallNode : public ExpressionNode {
+    std::string func_name;
+    ExpressionNode** args;
+    size_t arg_cnt;
+
+    FuncCallNode(const std::string& fn, ExpressionNode** args, size_t cnt) : ExpressionNode(ASTNodeType::FUNC_CALL),
+        func_name(std::move(fn)), args(args), arg_cnt(cnt) {}
+
+    ~FuncCallNode() {
+        for(size_t i = 0; i< arg_cnt; i++){
+            delete args[i];
+        }
+        delete[] args;
     }
 };
 
@@ -85,7 +103,7 @@ struct PrintNode : public StatementNode {
 struct ReturnNode : public StatementNode {
     ExpressionNode* expression;
     
-    explicit ReturnNode(ExpressionNode* expr) : StatementNode(ASTNodeType::RTN_STMNT), expression(expr) {}
+    ReturnNode(ExpressionNode* expr = nullptr) : StatementNode(ASTNodeType::RTN_STMNT), expression(expr) {}
 
     ~ReturnNode() {
         delete expression;
@@ -146,7 +164,8 @@ struct ConditionalNode : public StatementNode {
 
 struct FunctionAST {
     std::string name;
-    std::string return_type;
+
+    DataType ret_type;
 
     std::string* param_types;
     std::string* param_names;
@@ -155,10 +174,10 @@ struct FunctionAST {
     StatementNode** statements;
     size_t stmnt_count;
 
-    FunctionAST(std::string fn_name, std::string ret_type, 
+    FunctionAST(std::string fn_name, DataType& ret_type, 
         std::string* pTypes, std::string* pNames, size_t pCnt,
         StatementNode** stmts, size_t count) 
-        : name(std::move(fn_name)), return_type(std::move(ret_type)),
+        : name(std::move(fn_name)), ret_type(ret_type),
         param_types(pTypes), param_names(pNames), param_count(pCnt),
         statements(stmts), stmnt_count(count) {}
 
@@ -170,6 +189,24 @@ struct FunctionAST {
             delete statements[i];
         }
         delete[] statements;
+    }
+
+    void print(int indent = 1) const;
+};
+
+struct ProgramNode {
+    FunctionAST** functions;
+    size_t func_count;
+    
+    ProgramNode(FunctionAST** funcs, size_t count) : functions(funcs), func_count(count) {}
+
+    ~ProgramNode() {
+        if(functions) {
+            for(size_t i = 0; i< func_count; i++){
+                delete functions[i];
+            }
+            delete[] functions;
+        }
     }
 
     void print(int indent = 0) const;

@@ -1,9 +1,9 @@
 #include <iostream>
 #include "interpreter.hpp"
 
-Interpreter::Interpreter() {
+Interpreter::Interpreter(const FunctionRegistry& funcReg) : func_reg(funcReg) {
     globals = new RunTimeEnv(nullptr);
-    curr_env = globals;
+    curr_env = nullptr;
 }
 
 Interpreter::~Interpreter() {
@@ -14,11 +14,32 @@ Interpreter::~Interpreter() {
     }
 }
 
-int Interpreter::interpret(FunctionAST* func_root) {
+void Interpreter::interpret(ProgramNode* program, int* args, size_t arg_cnt){
+    for(size_t i = 0; i< program->func_count; i++){
+        if(program->functions[i]->name == "main"){
+            evaluateFunc(program->functions[i], args, arg_cnt, globals);
+            return;
+        }
+    }
+
+    std::cerr << "Runtime Error: No main function found for entrypoint.\n";
+}
+
+int Interpreter::evaluateFunc(FunctionAST* func_root, int* args, size_t arg_cnt, RunTimeEnv* parent_env) {
     if(!func_root) return 0;
 
-    curr_env = new RunTimeEnv(curr_env);
+    if(func_root->param_count != arg_cnt){
+        std::cerr << "Runtime Error: Argument count mismatch for function `" << func_root->name << "`.\n";
+        std::cerr << "Expected " << func_root->param_count << ", got " << arg_cnt << ".\n";
+        return 0;
+    }
+
+    curr_env = new RunTimeEnv(parent_env);
     int ret_val = 0;
+
+    for(size_t i = 0; i< arg_cnt; i++){
+        curr_env->define(func_root->param_names[i], args[i]);
+    }
 
     try{
         for(size_t i = 0; i< func_root->stmnt_count; i++){
@@ -182,6 +203,31 @@ int Interpreter::evaluateExpr(ExpressionNode* expr) {
         if(bin->op == ">=") return left >= right;
         if(bin->op == "<") return left < right;
         if(bin->op == "<=") return left <= right;
+    }
+
+    if(expr->type == ASTNodeType::FUNC_CALL){
+        auto* call = static_cast<const FuncCallNode*> (expr);
+        FunctionSign sign;
+
+        if(!func_reg.lookupFunction(call->func_name, sign)){
+            std::cerr << "Runtime Error: Could not find function `" << call->func_name << "`.\n";
+            return 0;
+        }
+
+        if(call->arg_cnt != sign.param_cnt){
+            std::cerr << "Runtime Error: Argument count mismatch for function `" << call->func_name << "`.\n";
+            std::cerr << "Expected " << sign.param_cnt << ", got " << call->arg_cnt << ".\n";
+            return 0;
+        }
+
+        int* args = new int[call->arg_cnt];
+        for(size_t i = 0; i< call->arg_cnt; i++){
+            args[i] = evaluateExpr(call->args[i]);
+        }
+
+        int ret_val = evaluateFunc(sign.function, args, call->arg_cnt, curr_env);
+        delete[] args;
+        return ret_val;
     }
     return 0;
 }
